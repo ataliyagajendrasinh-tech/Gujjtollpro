@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gujju ETC Toll Software</title>
+
+<style>
+body { font-family: Arial; background:#111; color:white; margin:0; }
+.container { max-width:700px; margin:auto; padding:15px; }
+
+h2 { text-align:center; }
+
+input, select, button {
+    width:100%; padding:10px; margin-top:8px;
+}
+
+button { background:#00c853; border:none; color:white; border-radius:5px; }
+
+table { width:100%; margin-top:10px; border-collapse:collapse; }
+td, th { border:1px solid #444; padding:6px; text-align:center; }
+
+.hidden { display:none; }
+
+.footer {
+    text-align:center;
+    margin-top:20px;
+    font-size:14px;
+    color:#aaa;
+}
+.footer b { color:#00c853; }
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="login">
+<h2>🔐 Login</h2>
+<input id="user" placeholder="Username">
+<input id="pass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+
+<!-- MAIN -->
+<div id="main" class="hidden">
+
+<h2>🚧 Gujju ETC TOLL Software</h2>
+
+<button onclick="logout()">Logout</button>
+<button onclick="changePassword()">Change Password</button>
+
+<input id="vehicle" placeholder="Vehicle No">
+
+<input type="file" accept="image/*" capture="camera" onchange="scanPlate(event)">
+
+<select id="type" onchange="setAmount()">
+<option value="">Select Type</option>
+<option value="bike">Bike ₹20</option>
+<option value="car">Car ₹50</option>
+<option value="truck">Truck ₹100</option>
+</select>
+
+<input id="amount" type="number" placeholder="Enter Amount">
+
+<button onclick="addEntry()">Add Entry</button>
+
+<input id="search" placeholder="Search Vehicle" onkeyup="display()">
+
+<table>
+<thead>
+<tr>
+<th>Vehicle</th>
+<th>Type</th>
+<th>Amount</th>
+<th>Time</th>
+<th>Print</th>
+</tr>
+</thead>
+<tbody id="data"></tbody>
+</table>
+
+<h3 id="today"></h3>
+<h3 id="total"></h3>
+
+<button onclick="exportCSV()">Export Excel</button>
+<button onclick="clearData()" style="background:black;">Clear All</button>
+
+</div>
+
+<p class="footer">
+    Created with ❤️ by <b>Gajendrasinh Ataliya</b>
+</p>
+
+</div>
+
+<script>
+
+let records = JSON.parse(localStorage.getItem("tollUltimate")) || [];
+
+let savedUser = localStorage.getItem("user") || "admin";
+let savedPass = localStorage.getItem("pass") || "1234";
+
+// AUTO LOGIN
+window.onload = function(){
+    if(localStorage.getItem("isLogin") == "true"){
+        showMain();
+    }
+    display();
+}
+
+// LOGIN
+function login(){
+    let u = document.getElementById("user").value;
+    let p = document.getElementById("pass").value;
+
+    if(u === savedUser && p === savedPass){
+        localStorage.setItem("isLogin","true");
+        showMain();
+    } else {
+        alert("Wrong Username or Password");
+    }
+}
+
+// SHOW MAIN
+function showMain(){
+    document.getElementById("login").style.display="none";
+    document.getElementById("main").classList.remove("hidden");
+}
+
+// LOGOUT
+function logout(){
+    localStorage.removeItem("isLogin");
+    location.reload();
+}
+
+// CHANGE PASSWORD
+function changePassword(){
+    let newPass = prompt("Enter New Password");
+    if(newPass){
+        localStorage.setItem("pass", newPass);
+        alert("Password Changed");
+    }
+}
+
+// SET AMOUNT
+function setAmount(){
+    if(type.value=="bike") amount.value=20;
+    if(type.value=="car") amount.value=50;
+    if(type.value=="truck") amount.value=100;
+}
+
+// SAVE
+function save(){
+    localStorage.setItem("tollUltimate", JSON.stringify(records));
+    display();
+}
+
+// ADD ENTRY
+function addEntry(){
+    let vehicle = document.getElementById("vehicle").value;
+    let type = document.getElementById("type").value;
+    let amount = document.getElementById("amount").value;
+
+    if(vehicle=="" || amount=="") return alert("Fill all fields");
+
+    records.push({
+        v: vehicle,
+        t: type,
+        amt: parseInt(amount),
+        time: new Date().toLocaleString()
+    });
+
+    vehicle.value="";
+    amount.value="";
+    type.value="";
+    save();
+}
+
+// DISPLAY
+function display(){
+    let s = document.getElementById("search").value.toLowerCase();
+    let html="";
+    let total=0;
+    let today=0;
+    let todayDate = new Date().toLocaleDateString();
+
+    records.forEach((r,i)=>{
+        if(r.v.toLowerCase().includes(s)){
+            total += r.amt;
+            if(r.time.includes(todayDate)) today += r.amt;
+
+            html+=`
+            <tr>
+            <td>${r.v}</td>
+            <td>${r.t}</td>
+            <td>₹${r.amt}</td>
+            <td>${r.time}</td>
+            <td><button onclick="printSlip(${i})">Print</button></td>
+            </tr>`;
+        }
+    });
+
+    document.getElementById("data").innerHTML=html;
+    document.getElementById("total").innerText="Total Income: ₹ "+total;
+    document.getElementById("today").innerText="Today Income: ₹ "+today;
+}
+
+// PRINT SLIP
+function printSlip(i){
+    let r = records[i];
+
+    let content = `
+    <div style="width:250px;font-family:monospace;">
+    <h3 style="text-align:center;">Gujju ETC Toll</h3>
+    <hr>
+    Vehicle: ${r.v}<br>
+    Type: ${r.t}<br>
+    Amount: ₹${r.amt}<br>
+    Time: ${r.time}<br>
+    <hr>
+    Thank You 🙏
+    </div>
+    `;
+
+    let win = window.open("", "", "width=300,height=400");
+    win.document.write(content);
+    win.document.close();
+    win.print();
+}
+
+// CAMERA DEMO
+function scanPlate(event){
+    document.getElementById("vehicle").value = "GJ01AB1234";
+}
+
+// EXPORT
+function exportCSV(){
+    let csv="Vehicle,Type,Amount,Time\n";
+    records.forEach(r=>{
+        csv+=`${r.v},${r.t},${r.amt},${r.time}\n`;
+    });
+
+    let blob=new Blob([csv],{type:"text/csv"});
+    let a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="toll_data.csv";
+    a.click();
+}
+
+// CLEAR
+function clearData(){
+    if(confirm("Delete All Data?")){
+        localStorage.removeItem("tollUltimate");
+        records=[];
+        display();
+    }
+}
+
+</script>
+
+</body>
+</html>
